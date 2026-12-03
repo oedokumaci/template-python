@@ -34,25 +34,13 @@ brew install python@3.13
 3. Name your repository and click `Create repository from template`. If the repository name is more than one word, make sure to use -hyphens- instead of spaces or underscores.
 4. Git clone the repository to your local machine.
 5. Cd into the repository directory.
-6. Run template_setup.py with
-```zsh
-python3 template_setup.py [--user-name YOUR_GIT_USER_NAME] [--user-email YOUR_GIT_USER_EMAIL]
-```
-7. Follow the instructions in the terminal.
-   - Select `y` to make project installable when prompted by [PDM](https://pdm.fming.dev/latest/)
+6. Install PDM or uv. Set your Git author name and email, using a GitHub noreply address if preferred.
+7. Run the initializer and review the repository and author it displays.
 
-### Running the setup script will:
- - Rename file contents, names, and directories that contains template repository name with the new repository name
- - Rename user name and user email in and `README_main.md`
- - Configure GitHub user name and user email locally
- - Remove `pdm.lock`, `pyproject.toml`, and `requirements.txt`
- - Remove `README.md` and rename `README_main.md` to `README.md`
- - If not installed pip install [PDM](https://pdm.fming.dev/latest/) in your local machine
- - Update PDM to the latest version
- - [PDM](https://pdm.fming.dev/latest/) init with Python 3.13
- - Install dependencies with [PDM](https://pdm.fming.dev/latest/)
- - Install [pre-commit](https://pre-commit.com/) hooks to local `.git` folder
- <!-- - Prompt user an option include `.vscode/settings.json` -->
- - Remove `template_setup.py`
- - Prompt user an option to git add commit and push
- - Remove `.mypy_cache` and `.pytest_cache` folders
+```bash
+python3 template_setup.py
+```
+
+Use `--user-name ACCOUNT` to override the GitHub account inferred from the origin remote. Use `--user-email ADDRESS` to override the package author email. Confirmation renames the package, adapts the README and ownership files, installs the locked development dependencies, and installs the pre-commit hook. Existing Git identity settings are preserved.
+
+Review `git status` and `git diff` and commit the files you want to publish. Keep machine-specific settings in the ignored `config/config.yaml`. The app uses `config/example_config.yaml` until you create a local config.

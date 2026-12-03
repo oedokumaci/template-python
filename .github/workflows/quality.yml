@@ -8,6 +8,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 defaults:
   run:
     shell: bash
@@ -19,7 +22,7 @@ env:
 
 jobs:
   call-quality-job:
-    uses: oedokumaci/oedokumaci/.github/workflows/quality.yml@main
+    uses: oedokumaci/oedokumaci/.github/workflows/quality.yml@9bd0fd368bf68a8c454fc0c8269b8a7c205ee55a
     with:
       os_version: "ubuntu-latest"
       python_version: "3.13"

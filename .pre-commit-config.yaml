@@ -103,8 +103,13 @@ repos:
         args:
           - -o
           - requirements.txt
-          - --without-hashes
-          - --pyproject
+          - -G
+          - :all
+        language: system
+        pass_filenames: false
+      - id: pdm-export-production
+        name: pdm-export-production
+        entry: pdm export --prod -o requirements-production.txt
         language: system
         pass_filenames: false
       - id: pdm-lock-check

@@ -1,224 +1,134 @@
-"""This script is to setup the new project."""
+"""Initialize a personal copy of this project template."""
 
 import argparse
-import os
+import json
+import keyword
+import re
+import shutil
 import subprocess
 from pathlib import Path
 
-ROOT_DIR = Path(__file__).parent.resolve().expanduser()
-
-USER_REPLACE_PATHS = ["README_main.md"]
-SRC_PATHS = [str(path) for path in (ROOT_DIR / "src").rglob("*.py")]
-TESTS_PATHS = [str(path) for path in (ROOT_DIR / "tests").rglob("*.py")]
-
-FILE_PATHS = USER_REPLACE_PATHS + SRC_PATHS + TESTS_PATHS + ["Makefile"]
-DIR_PATHS = [str(ROOT_DIR / "src" / "template_python")]
-
-OS = "windows-based" if os.name == "nt" else "unix-based"
-PYTHON_VER = "3.10"
+ROOT = Path(__file__).resolve().parent
 
 
-def rename_files(
-    old_word: str, new_word: str, files: list[str], dirs: list[str]
-) -> None:
-    """Renames files and directories.
-
-    Args:
-        old_word (str)
-        new_word (str)
-        files (list[str])
-        dirs (list[str])
-    """
-    file_paths = [ROOT_DIR / path for path in files]
-    dir_paths = [ROOT_DIR / path for path in dirs]
-
-    for path in file_paths:
-        with open(path, encoding="utf-8") as f:
-            contents = f.read()
-        new_contents = contents.replace(old_word, new_word)
-
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(new_contents)
-
-        new_path = path.with_name(path.name.replace(old_word, new_word))
-        path.rename(new_path)
-
-    for path in dir_paths:
-        new_path = path.with_name(path.name.replace(old_word, new_word))
-        path.rename(new_path)
+def git_value(*arguments: str) -> str:
+    """Read optional Git metadata without changing the repository."""
+    result = subprocess.run(
+        ["git", *arguments], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    return result.stdout.strip() if result.returncode == 0 else ""
 
 
-def configure_git(user_name: str, user_email: str) -> None:
-    """Configures the local git settings.
+def initialize(owner: str, author: str, email: str, project: str) -> None:
+    """Apply the substitutions and restore the source files if installation fails."""
+    package = project.replace("-", "_")
+    source = ROOT / "src/template_python"
+    destination = source.with_name(package)
+    if destination != source and destination.exists():
+        raise ValueError(f"{destination} already exists")
 
-    Args:
-        user_name (str)
-        user_email (str)
-    """
-    subprocess.run(["git", "config", "user.name", user_name], check=True)
-    subprocess.run(["git", "config", "user.email", user_email], check=True)
+    pdm = ["pdm"] if shutil.which("pdm") else ["uvx", "--from", "pdm==2.29.8", "pdm"]
+    subprocess.run([*pdm, "--version"], cwd=ROOT, check=True)
 
-
-def generate_vscode_settings() -> None:
-    """Generates the .vscode/settings.json file."""
-    answer = input("Do you want to generate .vscode/settings.json? [y/n] (y) ") or "y"
-    if answer == "y":
-        (ROOT_DIR / ".vscode").mkdir(exist_ok=True)
-        file = ROOT_DIR / ".vscode" / "settings.json"
-        file.touch()
-        settings = f"""
-{{
-    "flake8.args": ["--max-line-length=88", "--select=C,E,F,W,B", "--extend-ignore=B009,E203,E501,W503"],
-    "python.autoComplete.extraPaths": [".venv/lib/python{PYTHON_VER}/site-packages"],
-    "python.analysis.extraPaths": [".venv/lib/python{PYTHON_VER}/site-packages"],
-    "python.testing.pytestPath": ".venv/bin/pytest"
-}}
-"""
-        with open(file, "w", encoding="utf-8") as f:
-            f.write(settings)
-
-
-def remove_pdm_files() -> None:
-    """Removes the PDM-related files from the project."""
-    files = ["pdm.lock", "pyproject.toml", "requirements.txt"]
-    for file in files:
-        try:
-            if OS == "windows-based":
-                subprocess.run(["del", file], check=True)
-            else:
-                subprocess.run(["rm", file], check=True)
-        except subprocess.CalledProcessError:
-            pass
-
-
-def add_dependencies_using_pdm() -> None:
-    """Adds project dependencies using PDM."""
-    try:
-        subprocess.run(["pdm", "--version"], check=True)
-    except subprocess.CalledProcessError:
-        try:
-            subprocess.run(["pip3", "install", "pdm"], check=True)
-        except subprocess.CalledProcessError:
-            subprocess.run(["pip", "install", "pdm"], check=True)
-    subprocess.run(["pdm", "self", "update"], check=True)
-    subprocess.run(["pdm", "init", "--python", PYTHON_VER], check=True)
-    subprocess.run(["pdm", "add", "pdm"], check=True)
-    subprocess.run(["pdm", "add", "typer"], check=True)
-    subprocess.run(["pdm", "add", "pyyaml"], check=True)
-    subprocess.run(["pdm", "add", "pydantic"], check=True)
-    subprocess.run(["pdm", "add", "-dG", "workflow", "pre-commit"], check=True)
-    subprocess.run(["pdm", "add", "-dG", "test", "pytest"], check=True)
-    subprocess.run(["pdm", "run", "pre-commit", "install"], check=True)
-    try:
-        subprocess.run(
-            ["pdm", "run", "pre-commit", "run", "--all-files", "pdm-export"], check=True
+    readme = ROOT / "README.md"
+    template_readme = ROOT / "README_main.md"
+    manifest = ROOT / "pyproject.toml"
+    files = [
+        *source.rglob("*.py"),
+        *(ROOT / "tests").rglob("*.py"),
+        ROOT / "Makefile",
+        ROOT / "Dockerfile",
+        ROOT / ".github/CODEOWNERS",
+        ROOT / ".github/auto_assign.yml",
+        template_readme,
+        readme,
+        manifest,
+    ]
+    original = {path: path.read_bytes() for path in files}
+    changes = {}
+    for path in files:
+        text = original[template_readme if path == readme else path].decode("utf-8")
+        text = text.replace("template-python", project).replace(
+            "template_python", package
         )
-    except subprocess.CalledProcessError:
-        print("Pdm-export expected to fail during setup, this is normal. Continuing...")
-    subprocess.run(["pdm", "fix"], check=True)
+        if path in (
+            readme,
+            ROOT / ".github/CODEOWNERS",
+            ROOT / ".github/auto_assign.yml",
+        ):
+            text = text.replace("oedokumaci", owner)
+        if path == manifest:
+            authors = {"name": author, "email": email}
+            entry = ", ".join(
+                f"{key} = {json.dumps(value, ensure_ascii=False)}"
+                for key, value in authors.items()
+            )
+            newline = "\r\n" if "\r\n" in text else "\n"
+            text = text.replace(
+                "[project]", f"[project]{newline}authors = [{{{entry}}}]", 1
+            )
+        if path != template_readme and text.encode("utf-8") != original[path]:
+            changes[path] = text
 
-
-def remove_cached_files() -> None:
-    """Removes the cached files."""
+    moved = False
     try:
-        if OS == "windows-based":
-            subprocess.run(["rmdir", "/s", "/q", ".mypy_cache"], check=True)
-        else:
-            subprocess.run(["rm", "-rf", ".mypy_cache"], check=True)
-    except subprocess.CalledProcessError:
-        pass
-    try:
-        if OS == "windows-based":
-            subprocess.run(["rmdir", "/s", "/q", ".pytest_cache"], check=True)
-        else:
-            subprocess.run(["rm", "-rf", ".pytest_cache"], check=True)
-    except subprocess.CalledProcessError:
-        pass
+        for path, text in changes.items():
+            path.write_bytes(text.encode("utf-8"))
+        if source != destination:
+            source.rename(destination)
+            moved = True
+        subprocess.run([*pdm, "lock", "--check"], cwd=ROOT, check=True)
+        subprocess.run([*pdm, "sync", "-G", ":all"], cwd=ROOT, check=True)
+        subprocess.run([*pdm, "run", "pre-commit", "install"], cwd=ROOT, check=True)
+        template_readme.unlink()
+        Path(__file__).unlink()
+    except BaseException:
+        if moved:
+            destination.rename(source)
+        for path in [*changes, template_readme]:
+            path.write_bytes(original[path])
+        raise
 
 
 def main() -> int:
-    """Main function that sets up the project."""
-    parser = argparse.ArgumentParser(
-        description="Does the magic to set up your project."
-    )
-    parser.add_argument(
-        "--user-name", type=str, default="oedokumaci", help="GitHub username"
-    )
-    parser.add_argument(
-        "--user-email",
-        type=str,
-        default="oral.ersoy.dokumaci@gmail.com",
-        help="GitHub email",
-    )
+    """Read project details, confirm them, and initialize the checkout."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--user-name", help="GitHub account for repository links")
+    parser.add_argument("--user-email", help="Email to include in package metadata")
     args = parser.parse_args()
+    if (
+        not shutil.which("git")
+        or Path(git_value("rev-parse", "--show-toplevel")) != ROOT
+    ):
+        parser.error("run this script from a Git repository created from the template")
+    if not (shutil.which("pdm") or shutil.which("uvx")):
+        parser.error("install PDM or uv before initializing the project")
 
-    print("Setting up the project...")
-    print("Prompt default values will be in parentheses, press enter to accept them.")
-    print(f"Detected {OS=}")
+    project = ROOT.name
+    if not re.fullmatch(
+        r"[a-zA-Z][a-zA-Z0-9]*(?:[-_][a-zA-Z0-9]+)*", project
+    ) or keyword.iskeyword(project.replace("-", "_")):
+        parser.error("the directory name must be usable as a Python package name")
 
-    # Rename file contents, names, and directories
-    print("Renaming files and directories...")
-    rename_files("template-python", ROOT_DIR.name, FILE_PATHS, [])
-    rename_files(
-        "template_python",
-        ROOT_DIR.name.replace("-", "_"),
-        FILE_PATHS,
-        DIR_PATHS,
-    )
-    print("Files and directories renamed.")
-
-    # Rename user-specific files
-    rename_files("oedokumaci", args.user_name, USER_REPLACE_PATHS, [])
-    rename_files(
-        "oral.ersoy.dokumaci@gmail.com", args.user_email, USER_REPLACE_PATHS, []
-    )
-
-    # Configure the local Git settings
-    print("Configuring local Git settings...")
-    configure_git(args.user_name, args.user_email)
-    print("Local Git settings configured.")
-
-    # Rename README.md
-    if (ROOT_DIR / "README.md").exists():
-        (ROOT_DIR / "README.md").unlink()
-    (ROOT_DIR / "README_main.md").rename(ROOT_DIR / "README.md")
-
-    # Remove PDM-related files
-    remove_pdm_files()
-
-    # Run pdm init
-    add_dependencies_using_pdm()
-
-    # # Generate .vscode/settings.json
-    # generate_vscode_settings()
-
-    # Remove template setup file
-    try:
-        if OS == "windows-based":
-            subprocess.run(["del", f"{Path(__file__).name}"], check=True)
-        else:
-            subprocess.run(["rm", f"{Path(__file__).name}"], check=True)
-    except subprocess.CalledProcessError:
-        pass
-
-    # Git add commit and push
-    answer = input("Do you want to git add commit and push? [y/n] (y) ") or "y"
-    if answer == "y":
-        subprocess.run(["git", "add", "."], check=True)
-        subprocess.run(
-            ["git", "commit", "-m", "Initialize via template_setup.py"], check=True
+    remote = git_value("remote", "get-url", "origin")
+    account = re.search(r"github\.com[:/]([A-Za-z0-9-]+)/[^/]+/?$", remote)
+    owner = args.user_name or (account.group(1) if account else "")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", owner):
+        parser.error("supply the GitHub account with --user-name")
+    author = git_value("config", "user.name") or owner
+    email = args.user_email or git_value("config", "user.email")
+    if not email:
+        parser.error(
+            "set a Git email or pass --user-email (a GitHub noreply address works)"
         )
-        subprocess.run(["git", "push"], check=True)
 
-    # Do not track config.yaml
-    subprocess.run(
-        ["git", "update-index", "--assume-unchanged", "config/config.yaml"], check=True
-    )
-
-    # Remove cached files
-    remove_cached_files()
-
-    print("Setup complete!")
+    print(f"Project: {owner}/{project}\nPackage author: {author} <{email}>")
+    if input(
+        "Initialize this checkout with those details? [y/N] "
+    ).strip().lower() not in {"y", "yes"}:
+        return 0
+    initialize(owner, author, email, project)
+    print("Setup complete. Review git status and git diff before committing.")
     return 0
 
 

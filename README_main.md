@@ -72,7 +72,7 @@ git clone https://github.com/oedokumaci/template-python
 ```
 to install the package locally. After downloading, here are the steps to install the dependencies in a virtual environment using [PDM]:
 
-1. `pip install pdm`
+1. `uv tool install pdm`
 2. `cd template-python`
 3. `pdm install --prod`
    
@@ -80,7 +80,7 @@ to install the package locally. After downloading, here are the steps to install
 
 ### Configuration
 
-First edit the `./config/config.yaml` to your liking. Example config files can be found at `./config/`.
+Copy `config/example_config.yaml` to `config/config.yaml` for local settings. The local file stays out of Git and the image. Without it, the CLI uses the example. `make docker-run` mounts the selected configuration and `data/` read-only and writes results to `logs/` and `outputs/`.
 
 ### Quick Start
 
@@ -106,7 +106,7 @@ There is a Makefile in the project directory. You can run `make help` to see the
 
 ## Setup
 
-This project is [PDM]-managed, which is compatible with [PEP 621](https://www.python.org/dev/peps/pep-0621) (also compatible with the <i>rejected</i> [PEP 582](https://www.python.org/dev/peps/pep-0582)). If you are a developer, first `pip install pdm` and then `git clone` the project. Next you can `pdm install` in the project directory, which will install all the dependencies in a [virtual environment](https://pdm.fming.dev/latest/usage/venv/).
+This project is [PDM]-managed, which is compatible with [PEP 621](https://www.python.org/dev/peps/pep-0621) (also compatible with the <i>rejected</i> [PEP 582](https://www.python.org/dev/peps/pep-0582)). If you are a developer, first `uv tool install pdm` and then `git clone` the project. Next you can `pdm install` in the project directory, which will install all the dependencies in a [virtual environment](https://pdm.fming.dev/latest/usage/venv/).
 
 ## Development
 

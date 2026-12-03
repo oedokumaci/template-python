@@ -43,32 +43,41 @@ run:  ## Run project
 	pdm run python -m template_python
 
 docker-build: ## Build Docker image for the project
-	sudo docker build -t template-python .
+	docker build -t template-python .
 
-docker-run: ## Run Docker container from the image in detached mode
-	sudo docker run --rm -it \
-	-v $(PWD)/data:/usr/src/app/data \
-	-v $(PWD)/logs:/usr/src/app/logs \
-	-v $(PWD)/outputs:/usr/src/app/outputs \
+# Keep files written to bind mounts owned by the invoking user on Unix.
+ifneq ($(OS),Windows_NT)
+ifneq ($(shell id -u),0)
+DOCKER_USER := --user $(shell id -u):$(shell id -g)
+endif
+endif
+DOCKER_CONFIG := $(if $(wildcard config/config.yaml),config/config.yaml,config/example_config.yaml)
+
+docker-run: ## Run the container with local configuration and data mounted read-only
+	docker run --rm -it --read-only --tmpfs /tmp $(DOCKER_USER) \
+	-v "$(CURDIR)/$(DOCKER_CONFIG):/usr/src/app/config/config.yaml:ro" \
+	-v "$(CURDIR)/data:/usr/src/app/data:ro" \
+	-v "$(CURDIR)/logs:/usr/src/app/logs" \
+	-v "$(CURDIR)/outputs:/usr/src/app/outputs" \
 	--name template-python-app \
 	template-python
 
 docker: clean docker-build docker-run ## Clean, build and run Docker container
 
 docker-logs: ## Show Docker container logs
-	sudo docker logs -f template-python-app
+	docker logs -f template-python-app
 
 docker-stop: ## Stop Docker container
-	sudo docker stop template-python-app
+	docker stop template-python-app
 
 docker-kill: ## Kill Docker container
-	sudo docker kill template-python-app
+	docker kill template-python-app
 
 docker-show: ## Show Docker containers
-	sudo docker ps -a
+	docker ps -a
 
 docker-prune: ## Prune Docker system
-	sudo docker system prune -a
+	docker system prune -a
 
 project-help:  ## Show project help
 	pdm run python -m template_python --help

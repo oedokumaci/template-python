@@ -8,6 +8,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 defaults:
   run:
     shell: bash
@@ -27,7 +30,25 @@ jobs:
           - windows-latest
         python_version:
           - "3.13"
-    uses: oedokumaci/oedokumaci/.github/workflows/tests.yml@main
+    uses: oedokumaci/oedokumaci/.github/workflows/tests.yml@9bd0fd368bf68a8c454fc0c8269b8a7c205ee55a
     with:
       os_version: ${{ matrix.os_version }}
       python_version: ${{ matrix.python_version }}
+
+  container-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that the production image excludes local files and runs unprivileged
+        run: |
+          touch .env config/config.yaml data/local-only logs/local-only outputs/local-only
+          docker build --tag template-smoke .
+          docker run --rm --entrypoint sh template-smoke -ec '
+            test "$(id -u)" -ne 0
+            for path in .env .git config/config.yaml data/local-only logs/local-only outputs/local-only; do
+              test ! -e "$path"
+            done
+          '
+          docker run --rm template-smoke

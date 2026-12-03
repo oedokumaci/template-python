@@ -7,7 +7,6 @@ from typing import TypedDict
 
 import yaml
 from pydantic import BaseModel
-from rich import print as rprint
 
 from template_python.path import CONFIG_DIR
 
@@ -26,7 +25,7 @@ class ConfigDict(TypedDict):
 
 
 def parse_and_validate_configs(
-    file_path_or_config_dict: Path | ConfigDict = CONFIG_DIR / "config.yaml",
+    file_path_or_config_dict: Path | ConfigDict | None = None,
 ) -> Config | None:
     """Parse and validate the contents of the config file or dictionary.
 
@@ -37,9 +36,14 @@ def parse_and_validate_configs(
         Config: The validated Config object.
     """
 
+    if file_path_or_config_dict is None:
+        local = CONFIG_DIR / "config.yaml"
+        file_path_or_config_dict = (
+            local if local.exists() else CONFIG_DIR / "example_config.yaml"
+        )
     if isinstance(file_path_or_config_dict, Path):
         # Read the contents of the yaml file into a dictionary
-        with open(file_path_or_config_dict) as yaml_file:
+        with file_path_or_config_dict.open(encoding="utf-8") as yaml_file:
             config: ConfigDict = yaml.safe_load(yaml_file)
     elif isinstance(file_path_or_config_dict, dict):
         config = file_path_or_config_dict
@@ -56,6 +60,4 @@ def parse_and_validate_configs(
 
 
 if __name__ == "__main__":
-    # Parse and validate the config files at import time
-    CONFIG = parse_and_validate_configs()
-    rprint(CONFIG)
+    parse_and_validate_configs()

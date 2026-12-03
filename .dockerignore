@@ -1,5 +1,4 @@
-.github/
-.venv/
-.vscode/
-config/config.yml
-logs/logs.log
+**
+!requirements-production.txt
+!config/example_config.yaml
+!src/**/*.py
